@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendEase Lite</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f9;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #493b75;
+            text-align: center;
+        }
+
+        input, button {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            cursor: pointer;
+            background: #6552a3;
+            color: white;
+            border: none;
+        }
+
+        .subject {
+            background: white;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 10px;
+        }
+
+        .percentage {
+            font-weight: bold;
+            color: #493b75;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>AttendEase Lite</h1>
+    <p>Track your college attendance easily.</p>
+
+    <input type="text" id="subjectInput"
+        placeholder="Enter subject name">
+
+    <button onclick="addSubject()">Add Subject</button>
+
+    <div id="subjectList"></div>
+</div>
+
+<script>
+    let subjects = JSON.parse(
+        localStorage.getItem("subjects")
+    ) || [];
+
+    function saveData() {
+        localStorage.setItem(
+            "subjects",
+            JSON.stringify(subjects)
+        );
+    }
+
+    function addSubject() {
+        const input = document.getElementById("subjectInput");
+        const name = input.value.trim();
+
+        if (name === "") {
+            alert("Please enter a subject name.");
+            return;
+        }
+
+        subjects.push({
+            name: name,
+            attended: 0,
+            total: 0
+        });
+
+        input.value = "";
+        saveData();
+        displaySubjects();
+    }
+
+    function recordClass(index, attended) {
+        subjects[index].total++;
+
+        if (attended) {
+            subjects[index].attended++;
+        }
+
+        saveData();
+        displaySubjects();
+    }
+
+    function displaySubjects() {
+        const list = document.getElementById("subjectList");
+        list.innerHTML = "";
+
+        subjects.forEach((subject, index) => {
+            const percentage = subject.total === 0
+                ? 0
+                : Math.round(
+                    (subject.attended / subject.total) * 100
+                );
+
+            list.innerHTML += `
+                <div class="subject">
+                    <h3>${subject.name}</h3>
+
+                    <p>Attended: ${subject.attended}
+                    / ${subject.total}</p>
+
+                    <p class="percentage">
+                        Attendance: ${percentage}%
+                    </p>
+
+                    <button onclick="recordClass(${index}, true)">
+                        Present
+                    </button>
+
+                    <button onclick="recordClass(${index}, false)">
+                        Missed
+                    </button>
+                </div>
+            `;
+        });
+    }
+
+    displaySubjects();
+</script>
+
+</body>
+</html>
