@@ -108,6 +108,18 @@
         saveData();
         displaySubjects();
     }
+    function editSubject(index) {
+    const newName = prompt(
+        "Enter the new subject name:",
+        subjects[index].name
+    );
+
+    if (newName !== null && newName.trim() !== "") {
+        subjects[index].name = newName.trim();
+        saveData();
+        displaySubjects();
+    }
+}
 function deleteSubject(index) {
     const confirmDelete = confirm(
         "Are you sure you want to delete this subject?"
@@ -150,6 +162,9 @@ function deleteSubject(index) {
                     </button>
                     <button onclick="deleteSubject(${index})">
     Delete Subject
+</button>
+<button onclick="editSubject(${index})">
+    Edit Subject
 </button>
                 </div>
             `;
