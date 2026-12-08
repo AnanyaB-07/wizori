@@ -1,96 +1,145 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AttendEase Lite</title>
-
+    <title>Wizori - Attendance Tracker</title>
     <style>
+        * { box-sizing: border-box; }
         body {
             font-family: Arial, sans-serif;
             background: #f4f4f9;
             margin: 0;
-            padding: 30px;
+            padding: 28px 16px;
+            color: #29243b;
         }
-
-        .container {
-            max-width: 600px;
-            margin: auto;
+        .container { max-width: 720px; margin: auto; }
+        h1 { color: #493b75; text-align: center; margin-bottom: 8px; }
+        .subtitle { text-align: center; color: #686477; margin-top: 0; }
+        .panel, .subject {
+            background: white;
+            padding: 18px;
+            margin-top: 16px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(35, 25, 65, 0.06);
         }
-
-        h1 {
-            color: #493b75;
-            text-align: center;
+        .add-row, .date-row, .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
         }
-
         input, button {
-            padding: 10px;
-            margin: 5px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
+            padding: 10px 12px;
+            border-radius: 7px;
+            font-size: 14px;
         }
-
+        input { border: 1px solid #ccc; }
+        #subjectInput { flex: 1; min-width: 180px; }
         button {
             cursor: pointer;
             background: #6552a3;
             color: white;
             border: none;
         }
-
-        .subject {
-            background: white;
-            padding: 15px;
-            margin-top: 15px;
-            border-radius: 10px;
+        button:hover { filter: brightness(0.94); }
+        button.secondary { background: #e9e5f4; color: #493b75; }
+        button.present.selected { background: #237a50; }
+        button.absent.selected { background: #b64c4c; }
+        button.no-class.selected { background: #657080; }
+        .date-row { justify-content: space-between; }
+        .date-row label { font-weight: bold; color: #493b75; }
+        #attendanceDate { margin-left: 6px; }
+        .subject h3 { margin: 0 0 10px; color: #493b75; }
+        .stats { color: #5d596b; margin: 6px 0; }
+        .percentage { font-weight: bold; color: #493b75; }
+        .status-line { font-size: 14px; color: #625d70; margin: 10px 0; }
+        .actions { margin-top: 12px; }
+        .subject-actions { margin-top: 12px; }
+        .empty { text-align: center; color: #777; padding: 24px 8px; }
+        .note { font-size: 12px; color: #777; line-height: 1.5; }
+        .history { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee; }
+        .history-entry {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 10px; flex-wrap: wrap; padding: 9px 0;
+            border-bottom: 1px solid #f0eef5; font-size: 14px;
         }
-
-        .percentage {
-            font-weight: bold;
-            color: #493b75;
+        .history-entry:last-child { border-bottom: none; }
+        .history-actions { display: flex; gap: 6px; }
+        .history-actions button { padding: 7px 9px; font-size: 12px; }
+        .history-empty { color: #777; font-size: 13px; }
+        @media (max-width: 480px) {
+            body { padding: 18px 12px; }
+            .date-row { align-items: flex-start; flex-direction: column; }
+            #attendanceDate { margin: 8px 0 0; }
         }
     </style>
 </head>
-
 <body>
-
 <div class="container">
-    <h1>AttendEase Lite</h1>
-    <p>Track your college attendance easily.</p>
+    <h1>Wizori</h1>
+    <p class="subtitle">Track your college attendance, one day at a time.</p>
 
-    <input type="text" id="subjectInput"
-        placeholder="Enter subject name">
+    <div class="panel">
+        <h3>Add a subject</h3>
+        <div class="add-row">
+            <input type="text" id="subjectInput" placeholder="Enter subject name">
+            <button onclick="addSubject()">Add Subject</button>
+        </div>
+    </div>
 
-    <button onclick="addSubject()">Add Subject</button>
+    <div class="panel">
+        <div class="date-row">
+            <label for="attendanceDate">Attendance date
+                <input type="date" id="attendanceDate">
+            </label>
+            <span class="note">Choose a date, then mark each subject.</span>
+        </div>
+    </div>
 
     <div id="subjectList"></div>
 </div>
 
 <script>
-    let subjects = JSON.parse(
-        localStorage.getItem("subjects")
-    ) || [];
+    let subjects = JSON.parse(localStorage.getItem("subjects")) || [];
+
+    // Keep the old attended/total values as a preserved starting balance.
+    // New attendance is stored separately by date, so old data is not lost.
+    subjects = subjects.map(subject => ({
+        ...subject,
+        attended: Number(subject.attended) || 0,
+        total: Number(subject.total) || 0,
+        attendance: subject.attendance || {}
+    }));
 
     function saveData() {
-        localStorage.setItem(
-            "subjects",
-            JSON.stringify(subjects)
-        );
+        localStorage.setItem("subjects", JSON.stringify(subjects));
     }
+
+    function todayString() {
+        const now = new Date();
+        const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return localDate.toISOString().slice(0, 10);
+    }
+
+    const dateInput = document.getElementById("attendanceDate");
+    dateInput.value = todayString();
+    dateInput.addEventListener("change", displaySubjects);
 
     function addSubject() {
         const input = document.getElementById("subjectInput");
         const name = input.value.trim();
 
-        if (name === "") {
+        if (!name) {
             alert("Please enter a subject name.");
             return;
         }
 
         subjects.push({
-            name: name,
+            name,
             attended: 0,
-            total: 0
+            total: 0,
+            attendance: {}
         });
 
         input.value = "";
@@ -98,81 +147,159 @@
         displaySubjects();
     }
 
-    function recordClass(index, attended) {
-        subjects[index].total++;
+    function getCounts(subject) {
+        let attended = subject.attended;
+        let total = subject.total;
 
-        if (attended) {
-            subjects[index].attended++;
+        Object.values(subject.attendance).forEach(status => {
+            if (status === "present") {
+                attended++;
+                total++;
+            } else if (status === "absent") {
+                total++;
+            }
+            // "no-class" is intentionally excluded from the total.
+        });
+
+        return { attended, total };
+    }
+
+    function recordAttendance(index, status) {
+        const date = dateInput.value;
+        if (!date) {
+            alert("Please select a date first.");
+            return;
+        }
+
+        const subject = subjects[index];
+        subject.attendance = subject.attendance || {};
+
+        // Clicking the currently selected status again clears that date's entry.
+        if (subject.attendance[date] === status) {
+            delete subject.attendance[date];
+        } else {
+            subject.attendance[date] = status;
         }
 
         saveData();
         displaySubjects();
     }
+
+    function toggleHistory(index) {
+        const panel = document.getElementById(`history-${index}`);
+        if (!panel) return;
+        const isHidden = panel.hidden;
+        panel.hidden = !isHidden;
+        const button = document.getElementById(`history-button-${index}`);
+        if (button) button.textContent = isHidden ? "Hide History" : "View History";
+    }
+
+    function goToHistoryDate(date) {
+        dateInput.value = date;
+        displaySubjects();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function clearHistoryEntry(index, date) {
+        if (!confirm(`Clear attendance for ${date}?`)) return;
+        delete subjects[index].attendance[date];
+        saveData();
+        displaySubjects();
+        // Keep the selected subject's history open after clearing.
+        const panel = document.getElementById(`history-${index}`);
+        if (panel) {
+            panel.hidden = false;
+            const button = document.getElementById(`history-button-${index}`);
+            if (button) button.textContent = "Hide History";
+        }
+    }
+
     function editSubject(index) {
-    const newName = prompt(
-        "Enter the new subject name:",
-        subjects[index].name
-    );
-
-    if (newName !== null && newName.trim() !== "") {
-        subjects[index].name = newName.trim();
-        saveData();
-        displaySubjects();
+        const newName = prompt("Enter the new subject name:", subjects[index].name);
+        if (newName !== null && newName.trim() !== "") {
+            subjects[index].name = newName.trim();
+            saveData();
+            displaySubjects();
+        }
     }
-}
-function deleteSubject(index) {
-    const confirmDelete = confirm(
-        "Are you sure you want to delete this subject?"
-    );
 
-    if (confirmDelete) {
-        subjects.splice(index, 1);
-        saveData();
-        displaySubjects();
+    function deleteSubject(index) {
+        if (confirm("Are you sure you want to delete this subject and its attendance history?")) {
+            subjects.splice(index, 1);
+            saveData();
+            displaySubjects();
+        }
     }
-}
+
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+        })[char]);
+    }
+
     function displaySubjects() {
         const list = document.getElementById("subjectList");
+        const selectedDate = dateInput.value;
         list.innerHTML = "";
 
+        if (subjects.length === 0) {
+            list.innerHTML = '<div class="panel empty">No subjects yet. Add your first subject above.</div>';
+            return;
+        }
+
         subjects.forEach((subject, index) => {
-            const percentage = subject.total === 0
+            const counts = getCounts(subject);
+            const percentage = counts.total === 0
                 ? 0
-                : Math.round(
-                    (subject.attended / subject.total) * 100
-                );
+                : Math.round((counts.attended / counts.total) * 100);
+            const currentStatus = subject.attendance[selectedDate] || "";
+            const historyEntries = Object.entries(subject.attendance)
+                .sort(([dateA], [dateB]) => dateB.localeCompare(dateA));
+            const historyHTML = historyEntries.length
+                ? historyEntries.map(([date, status]) => `
+                    <div class="history-entry">
+                        <span><strong>${escapeHTML(date)}</strong> — ${escapeHTML(status.replace("-", " ").toUpperCase())}</span>
+                        <span class="history-actions">
+                            <button class="secondary" onclick="goToHistoryDate('${date}')">Edit date</button>
+                            <button class="secondary" onclick="clearHistoryEntry(${index}, '${date}')">Clear</button>
+                        </span>
+                    </div>
+                `).join("")
+                : '<p class="history-empty">No attendance has been recorded for this subject yet.</p>';
 
-            list.innerHTML += `
-                <div class="subject">
-                    <h3>${subject.name}</h3>
-
-                    <p>Attended: ${subject.attended}
-                    / ${subject.total}</p>
-
-                    <p class="percentage">
-                        Attendance: ${percentage}%
-                    </p>
-
-                    <button onclick="recordClass(${index}, true)">
-                        Present
-                    </button>
-
-                    <button onclick="recordClass(${index}, false)">
-                        Missed
-                    </button>
-                    <button onclick="deleteSubject(${index})">
-    Delete Subject
-</button>
-<button onclick="editSubject(${index})">
-    Edit Subject
-</button>
+            const card = document.createElement("div");
+            card.className = "subject";
+            card.innerHTML = `
+                <h3>${escapeHTML(subject.name)}</h3>
+                <p class="stats">Attended: ${counts.attended} / ${counts.total}</p>
+                <p class="percentage">Attendance: ${percentage}%</p>
+                <p class="status-line">Status for ${escapeHTML(selectedDate)}:
+                    <strong>${currentStatus ? currentStatus.replace("-", " ").toUpperCase() : "Not marked"}</strong>
+                </p>
+                <div class="actions">
+                    <button class="present ${currentStatus === "present" ? "selected" : ""}"
+                        onclick="recordAttendance(${index}, 'present')">Present</button>
+                    <button class="absent ${currentStatus === "absent" ? "selected" : ""}"
+                        onclick="recordAttendance(${index}, 'absent')">Absent</button>
+                    <button class="no-class ${currentStatus === "no-class" ? "selected" : ""}"
+                        onclick="recordAttendance(${index}, 'no-class')">No Class</button>
+                </div>
+                <div class="actions subject-actions">
+                    <button class="secondary" onclick="editSubject(${index})">Edit Subject</button>
+                    <button class="secondary" onclick="deleteSubject(${index})">Delete Subject</button>
+                    <button class="secondary" id="history-button-${index}" onclick="toggleHistory(${index})">View History</button>
+                </div>
+                <div class="history" id="history-${index}" hidden>
+                    <strong>Attendance history</strong>
+                    ${historyHTML}
                 </div>
             `;
+            list.appendChild(card);
         });
     }
 
+    saveData();
     displaySubjects();
 </script>
-
 </body>
 </html>
